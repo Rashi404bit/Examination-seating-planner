@@ -1,0 +1,101 @@
+#include <iostream>
+#include <vector>
+#include <string>
+#include <map>
+#include <iomanip>
+#include <exception>
+#include <stdexcept>
+#include <sstream>
+using namespace std;
+
+string toStr(int n) {
+    ostringstream os;
+    os << n;
+    return os.str();
+}
+
+struct Seat {
+    int  studentIndex;
+    char subjectCode;
+    Seat() : studentIndex(-1), subjectCode('.') {}
+    bool isEmpty() const { return studentIndex == -1; }
+};
+
+struct Position {
+    int row, col;
+    Position(int r = 0, int c = 0) : row(r), col(c) {}
+};
+
+class Student {
+    int id;
+    string name, subject;
+    bool seated;
+public:
+    Student(int i = 0, string n = "", string s = "")
+        : id(i), name(n), subject(s), seated(false) {}
+    int getId() const { return id; }
+    const string& getName() const { return name; }
+    const string& getSubject() const { return subject; }
+    bool isSeated() const { return seated; }
+    void setSeated(bool v) { seated = v; }
+};
+
+class Invigilator {
+    string name;
+public:
+    Invigilator(string n = "") : name(n) {}
+    const string& getName() const { return name; }
+};
+
+class Hall {
+    string name;
+    int rows, cols;
+    vector< vector<Seat> > grid;
+    vector<Invigilator> invigilators;
+    int seatedCount;
+public:
+    Hall(string n, int r, int c)
+        : name(n), rows(r), cols(c), grid(r, vector<Seat>(c)), seatedCount(0) {}
+    const string& getName() const { return name; }
+    int getRows() const { return rows; }
+    int getCols() const { return cols; }
+    int capacity() const { return rows * cols; }
+    int getSeatedCount() const { return seatedCount; }
+    Seat& seatAt(Position p) { return grid[p.row][p.col]; }
+    const Seat& seatAt(Position p) const { return grid[p.row][p.col]; }
+    void place(Position p, int idx, char code) {
+        grid[p.row][p.col].studentIndex = idx;
+        grid[p.row][p.col].subjectCode = code;
+        ++seatedCount;
+    }
+    void addInvigilator(const Invigilator& inv) { invigilators.push_back(inv); }
+    const vector<Invigilator>& getInvigilators() const { return invigilators; }
+};
+
+int main() {
+    const char* subjects[] = {"Maths", "Physics", "Chemistry", "English"};
+    vector<Student> students;
+    for (int i = 0; i < 30; ++i)
+        students.push_back(Student(101 + i, "Student" + toStr(i + 1), subjects[i % 4]));
+
+    vector<Hall> halls;
+    halls.push_back(Hall("Hall A", 4, 5));
+    halls.push_back(Hall("Hall B", 3, 4));
+
+    cout << "----------- STUDENTS -----------\n";
+    cout << left << setw(6) << "ID" << setw(14) << "Name" << "Subject\n";
+    for (size_t i = 0; i < students.size(); ++i)
+        cout << left << setw(6) << students[i].getId()
+             << setw(14) << students[i].getName()
+             << students[i].getSubject() << "\n";
+
+    cout << "\n----------- HALLS -----------\n";
+    int total = 0;
+    for (size_t i = 0; i < halls.size(); ++i) {
+        cout << halls[i].getName() << " : " << halls[i].getRows() << " rows x "
+             << halls[i].getCols() << " cols = " << halls[i].capacity() << " seats\n";
+        total += halls[i].capacity();
+    }
+    cout << "Total capacity : " << total << "\n";
+    return 0;
+}
