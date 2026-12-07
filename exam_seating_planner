@@ -87,6 +87,7 @@ public:
 
 class SeatingPlanner {
     static int totalSeated;
+    static int invigilatorCounter;
 public:
     static int getTotalSeated() { return totalSeated; }
 
@@ -147,6 +148,18 @@ public:
         return total;
     }
 
+    static void assignInvigilators(Hall& h, int ratio) {
+        if (ratio <= 0) throw invalid_argument("Ratio must be positive.");
+        int n = h.getSeatedCount();
+        int needed = (n + ratio - 1) / ratio;
+        for (int i = 0; i < needed; ++i)
+            h.addInvigilator(Invigilator("Inv-" + toStr(++invigilatorCounter)));
+    }
+
+    static void assignInvigilators(vector<Hall>& halls, int ratio) {
+        for (size_t i = 0; i < halls.size(); ++i) assignInvigilators(halls[i], ratio);
+    }
+
     static void display(const Hall& h) {
         cout << "\n=== " << h.getName() << " (" << h.getRows() << "x" << h.getCols()
              << ", seated " << h.getSeatedCount() << "/" << h.capacity() << ") ===\n";
@@ -169,8 +182,29 @@ public:
     static void display(const vector<Hall>& halls) {
         for (size_t i = 0; i < halls.size(); ++i) display(halls[i]);
     }
+
+    static void display(const vector<Student>& students) {
+        int seated = 0;
+        for (size_t i = 0; i < students.size(); ++i)
+            if (students[i].isSeated()) ++seated;
+        cout << "\n----------- SUMMARY -----------\n";
+        cout << "Total candidates : " << students.size() << "\n";
+        cout << "Seated (static)  : " << getTotalSeated() << "\n";
+        cout << "Unseated         : " << students.size() - seated << "\n";
+        if (seated != (int)students.size()) {
+            cout << "Unseated students:\n";
+            cout << left << setw(6) << "ID" << setw(14) << "Name" << "Subject\n";
+            for (size_t i = 0; i < students.size(); ++i)
+                if (!students[i].isSeated())
+                    cout << left << setw(6) << students[i].getId()
+                         << setw(14) << students[i].getName()
+                         << students[i].getSubject() << "\n";
+        }
+        cout << right;
+    }
 };
 int SeatingPlanner::totalSeated = 0;
+int SeatingPlanner::invigilatorCounter = 0;
 
 int main() {
     const char* subjects[] = {"Maths", "Physics", "Chemistry", "English"};
@@ -185,12 +219,23 @@ int main() {
     cout << "Legend: M=Maths P=Physics C=Chemistry E=English .=empty\n";
     try {
         SeatingPlanner::allocate(halls, students);
+        SeatingPlanner::assignInvigilators(halls, 8);
         SeatingPlanner::display(halls);
-        cout << "\nTotal seated (static): " << SeatingPlanner::getTotalSeated() << "\n";
+        SeatingPlanner::display(students);
     } catch (const CapacityException& e) {
         cerr << "ERROR: " << e.what() << "\n";
+    } catch (const exception& e) {
+        cerr << "ERROR: " << e.what() << "\n";
+    }
+
+    cout << "\n--- Exception demo: too many candidates ---\n";
+    vector<Hall> small;
+    small.push_back(Hall("Hall C", 2, 2));
+    vector<Student> many(students.begin(), students.begin() + 10);
+    try {
+        SeatingPlanner::allocate(small, many);
+    } catch (const CapacityException& e) {
+        cout << "Caught: " << e.what() << "\n";
     }
     return 0;
 }
-
-    
