@@ -14,6 +14,19 @@ string toStr(int n) {
     return os.str();
 }
 
+class CapacityException : public exception {
+    string msg;
+public:
+    CapacityException(int capacity, int candidates) {
+        ostringstream os;
+        os << "Insufficient capacity: " << candidates << " candidates but only "
+           << capacity << " seats available.";
+        msg = os.str();
+    }
+    ~CapacityException() throw() {}
+    const char* what() const throw() { return msg.c_str(); }
+};
+
 struct Seat {
     int  studentIndex;
     char subjectCode;
@@ -72,6 +85,93 @@ public:
     const vector<Invigilator>& getInvigilators() const { return invigilators; }
 };
 
+class SeatingPlanner {
+    static int totalSeated;
+public:
+    static int getTotalSeated() { return totalSeated; }
+
+    static bool isSafe(const Hall& h, Position p, const string& subject,
+                       const vector<Student>& students) {
+        if (p.col > 0) {
+            const Seat& s = h.seatAt(Position(p.row, p.col - 1));
+            if (!s.isEmpty() && students[s.studentIndex].getSubject() == subject) return false;
+        }
+        if (p.row > 0) {
+            const Seat& s = h.seatAt(Position(p.row - 1, p.col));
+            if (!s.isEmpty() && students[s.studentIndex].getSubject() == subject) return false;
+        }
+        return true;
+    }
+
+    static int allocate(Hall& h, vector<Student>& students) {
+        int placed = 0;
+        for (int r = 0; r < h.getRows(); ++r) {
+            for (int c = 0; c < h.getCols(); ++c) {
+                Position p(r, c);
+                map<string, int> remaining;
+                for (size_t i = 0; i < students.size(); ++i)
+                    if (!students[i].isSeated()) ++remaining[students[i].getSubject()];
+
+                string best;
+                int bestCount = 0;
+                for (map<string, int>::const_iterator it = remaining.begin();
+                     it != remaining.end(); ++it) {
+                    if (it->second > bestCount && isSafe(h, p, it->first, students)) {
+                        best = it->first;
+                        bestCount = it->second;
+                    }
+                }
+                if (bestCount == 0) continue;
+
+                for (size_t i = 0; i < students.size(); ++i) {
+                    if (!students[i].isSeated() && students[i].getSubject() == best) {
+                        students[i].setSeated(true);
+                        h.place(p, (int)i, best[0]);
+                        ++totalSeated;
+                        ++placed;
+                        break;
+                    }
+                }
+            }
+        }
+        return placed;
+    }
+
+    static int allocate(vector<Hall>& halls, vector<Student>& students) {
+        int cap = 0;
+        for (size_t i = 0; i < halls.size(); ++i) cap += halls[i].capacity();
+        if (cap < (int)students.size())
+            throw CapacityException(cap, (int)students.size());
+        int total = 0;
+        for (size_t i = 0; i < halls.size(); ++i) total += allocate(halls[i], students);
+        return total;
+    }
+
+    static void display(const Hall& h) {
+        cout << "\n=== " << h.getName() << " (" << h.getRows() << "x" << h.getCols()
+             << ", seated " << h.getSeatedCount() << "/" << h.capacity() << ") ===\n";
+        cout << "     ";
+        for (int c = 0; c < h.getCols(); ++c) cout << setw(4) << ("C" + toStr(c + 1));
+        cout << "\n";
+        for (int r = 0; r < h.getRows(); ++r) {
+            cout << left << setw(5) << ("R" + toStr(r + 1)) << right;
+            for (int c = 0; c < h.getCols(); ++c)
+                cout << setw(4) << h.seatAt(Position(r, c)).subjectCode;
+            cout << "\n";
+        }
+        cout << "Invigilators: ";
+        if (h.getInvigilators().empty()) cout << "none";
+        for (size_t i = 0; i < h.getInvigilators().size(); ++i)
+            cout << (i ? ", " : "") << h.getInvigilators()[i].getName();
+        cout << "\n";
+    }
+
+    static void display(const vector<Hall>& halls) {
+        for (size_t i = 0; i < halls.size(); ++i) display(halls[i]);
+    }
+};
+int SeatingPlanner::totalSeated = 0;
+
 int main() {
     const char* subjects[] = {"Maths", "Physics", "Chemistry", "English"};
     vector<Student> students;
@@ -82,20 +182,15 @@ int main() {
     halls.push_back(Hall("Hall A", 4, 5));
     halls.push_back(Hall("Hall B", 3, 4));
 
-    cout << "----------- STUDENTS -----------\n";
-    cout << left << setw(6) << "ID" << setw(14) << "Name" << "Subject\n";
-    for (size_t i = 0; i < students.size(); ++i)
-        cout << left << setw(6) << students[i].getId()
-             << setw(14) << students[i].getName()
-             << students[i].getSubject() << "\n";
-
-    cout << "\n----------- HALLS -----------\n";
-    int total = 0;
-    for (size_t i = 0; i < halls.size(); ++i) {
-        cout << halls[i].getName() << " : " << halls[i].getRows() << " rows x "
-             << halls[i].getCols() << " cols = " << halls[i].capacity() << " seats\n";
-        total += halls[i].capacity();
+    cout << "Legend: M=Maths P=Physics C=Chemistry E=English .=empty\n";
+    try {
+        SeatingPlanner::allocate(halls, students);
+        SeatingPlanner::display(halls);
+        cout << "\nTotal seated (static): " << SeatingPlanner::getTotalSeated() << "\n";
+    } catch (const CapacityException& e) {
+        cerr << "ERROR: " << e.what() << "\n";
     }
-    cout << "Total capacity : " << total << "\n";
     return 0;
 }
+
+    
